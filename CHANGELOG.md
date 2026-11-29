@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0](https://github.com/zackwag/starling2mqtt/compare/v0.2.2...v0.3.0) (2026-11-29)
+
+
+### Features
+
+* TLS and client certificate options for the MQTT connection ([#15](https://github.com/zackwag/starling2mqtt/issues/15)) ([6cac7e3](https://github.com/zackwag/starling2mqtt/commit/6cac7e3a0a3d2d36c9711a11c46fef21410d2200))
+
+
+### Bug Fixes
+
+* fall back to default ports when config.yaml leaves them blank ([#14](https://github.com/zackwag/starling2mqtt/issues/14)) ([9443a02](https://github.com/zackwag/starling2mqtt/commit/9443a02ec016d947f7235a07b31548bb6d82c0c3))
+
 ## [0.2.2](https://github.com/zackwag/starling2mqtt/compare/v0.2.1...v0.2.2) (2026-11-25)
 
 
