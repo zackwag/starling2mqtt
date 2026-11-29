@@ -1184,7 +1184,7 @@ def main():
 
     api = StarlingAPI(
         starling["host"],
-        int(starling.get("port", DEFAULT_STARLING_PORT)),
+        int(starling.get("port") or DEFAULT_STARLING_PORT),
         str(starling["api_key"]),
         float(starling.get("request_timeout", DEFAULT_REQUEST_TIMEOUT)),
     )
@@ -1202,7 +1202,7 @@ def main():
     signal.signal(signal.SIGINT, handle_exit)
     signal.signal(signal.SIGTERM, handle_exit)
 
-    client.connect_async(mqtt_conf["broker"], int(mqtt_conf.get("port", DEFAULT_MQTT_PORT)))
+    client.connect_async(mqtt_conf["broker"], int(mqtt_conf.get("port") or DEFAULT_MQTT_PORT))
     client.loop_start()
     try:
         bridge.run()
