@@ -16,12 +16,15 @@ from starling2mqtt import (
     build_climate_discovery,
     build_device_info,
     build_entity_discovery,
+    configure_tls,
+    create_mqtt_client,
     decode_command,
     device_included,
     device_model,
     encode_value,
     entity_spec,
     humanize,
+    load_config,
     property_included,
     require_config,
     state_topic,
@@ -112,6 +115,105 @@ class TestConfig:
         )
         assert config["mqtt"] == {"broker": "b", "port": 1884}
         assert config["starling"] == {"api_key": "k"}
+
+
+# --- MQTT TLS ---
+
+
+def tls_config(**mqtt):
+    return {"starling": {"host": "hub", "api_key": "k"}, "mqtt": {"broker": "broker", **mqtt}}
+
+
+class TestMqttTlsConfig:
+    def test_cert_files_with_tls_unset_are_valid(self):
+        validate_config(tls_config(ca_cert="certs/ca.crt"))
+
+    def test_tls_false_alone_is_valid(self):
+        validate_config(tls_config(tls=False))
+
+    def test_quoted_tls_is_rejected(self):
+        with pytest.raises(ValueError, match="must be true or false"):
+            validate_config(tls_config(tls="false"))
+
+    def test_tls_false_with_cert_files_is_rejected(self):
+        with pytest.raises(ValueError, match="'mqtt.tls' is false but ca_cert"):
+            validate_config(tls_config(tls=False, ca_cert="certs/ca.crt"))
+
+    @pytest.mark.parametrize("only", ["client_cert", "client_key"])
+    def test_cert_and_key_must_be_set_together(self, only):
+        with pytest.raises(ValueError, match="must be set together"):
+            validate_config(tls_config(**{only: "certs/client.pem"}))
+
+    def test_cert_only_login_is_valid(self):
+        validate_config(tls_config(client_cert="certs/client.crt", client_key="certs/client.key"))
+
+    @pytest.mark.parametrize(("raw", "expected"), [("true", True), ("YES", True), ("0", False)])
+    def test_env_override_parses_bool(self, raw, expected):
+        assert apply_env_overrides({}, {"MQTT_TLS": raw})["mqtt"]["tls"] is expected
+
+    def test_env_override_rejects_typo(self):
+        with pytest.raises(ValueError, match="true or false"):
+            apply_env_overrides({}, {"MQTT_TLS": "ture"})
+
+    def test_env_overrides_cert_paths(self):
+        config = apply_env_overrides(
+            {},
+            {
+                "MQTT_CA_CERT": "/c/ca.crt",
+                "MQTT_CLIENT_CERT": "/c/c.crt",
+                "MQTT_CLIENT_KEY": "/c/c.key",
+            },
+        )
+        assert config["mqtt"] == {
+            "ca_cert": "/c/ca.crt",
+            "client_cert": "/c/c.crt",
+            "client_key": "/c/c.key",
+        }
+
+    def test_load_config_exits_cleanly_on_bad_env(self, monkeypatch):
+        monkeypatch.setenv("STARLING_HOST", "hub")
+        monkeypatch.setenv("STARLING_API_KEY", "k")
+        monkeypatch.setenv("MQTT_BROKER", "broker")
+        monkeypatch.setenv("MQTT_TLS", "ture")
+        with pytest.raises(SystemExit):
+            load_config()
+
+
+class TestConfigureTls:
+    def test_off_by_default(self):
+        client = MagicMock()
+        assert configure_tls(client, {"broker": "b"}) is False
+        client.tls_set.assert_not_called()
+
+    def test_tls_flag_uses_system_trust_store(self):
+        client = MagicMock()
+        assert configure_tls(client, {"tls": True}) is True
+        client.tls_set.assert_called_once_with(ca_certs=None, certfile=None, keyfile=None)
+
+    def test_client_certificate(self):
+        client = MagicMock()
+        conf = {
+            "ca_cert": "certs/ca.crt",
+            "client_cert": "certs/c.crt",
+            "client_key": "certs/c.key",
+        }
+        assert configure_tls(client, conf) is True
+        client.tls_set.assert_called_once_with(
+            ca_certs="certs/ca.crt", certfile="certs/c.crt", keyfile="certs/c.key"
+        )
+
+    @patch("starling2mqtt.mqtt.Client")
+    def test_create_client_exits_cleanly_on_bad_cert(self, MockClient):
+        MockClient.return_value.tls_set.side_effect = FileNotFoundError("certs/ca.crt")
+        with pytest.raises(SystemExit):
+            create_mqtt_client({"broker": "b", "ca_cert": "certs/ca.crt"}, "s/bridge/status")
+
+    @patch("starling2mqtt.mqtt.Client")
+    def test_create_client_cert_only_login(self, MockClient):
+        conf = {"broker": "b", "client_cert": "certs/c.crt", "client_key": "certs/c.key"}
+        client = create_mqtt_client(conf, "s/bridge/status")
+        client.username_pw_set.assert_not_called()
+        client.tls_set.assert_called_once()
 
 
 # --- filtering ---

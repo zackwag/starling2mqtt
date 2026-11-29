@@ -2,6 +2,12 @@
 config.yaml
 .env
 
+# TLS material (CA / client certificates and private keys)
+certs/
+*.crt
+*.key
+*.pem
+
 # Runtime state
 published_entities.json
 

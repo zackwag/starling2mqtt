@@ -1,7 +1,8 @@
 # Any value below can also be set with an environment variable, which wins
 # over this file: STARLING_HOST, STARLING_PORT, STARLING_API_KEY,
 # STARLING_POLL_INTERVAL, MQTT_BROKER, MQTT_PORT, MQTT_USERNAME,
-# MQTT_PASSWORD, MQTT_BASE_TOPIC, MQTT_DISCOVERY_PREFIX.
+# MQTT_PASSWORD, MQTT_BASE_TOPIC, MQTT_DISCOVERY_PREFIX, MQTT_TLS,
+# MQTT_CA_CERT, MQTT_CLIENT_CERT, MQTT_CLIENT_KEY.
 
 starling:
   host: "[CHANGEME]"          # Starling Home Hub IP or hostname
@@ -19,6 +20,15 @@ mqtt:
   client_id: "starling2mqtt"
   base_topic: "starling2mqtt"
   discovery_prefix: "homeassistant"
+  # TLS (all optional). `tls: true` alone verifies the broker against the
+  # system trust store; `ca_cert` verifies against a private CA instead.
+  # A broker that requires client certificates also needs client_cert and
+  # client_key, and username / password may then be left out. Set `port`
+  # to the broker's TLS listener (usually 8883).
+  # tls: true
+  # ca_cert: "certs/ca.crt"
+  # client_cert: "certs/client.crt"
+  # client_key: "certs/client.key"
 
 devices:
   # Device types to bridge: cam, thermostat, temp_sensor, lock,

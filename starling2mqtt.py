@@ -54,6 +54,17 @@ MAX_QUEUED_MESSAGES = 1000
 # a toggled switch flip back and forth in Home Assistant.
 WRITE_HOLD_SECONDS = 5.0
 
+
+def parse_bool(value):
+    """Strict env-var boolean: a typo raises instead of silently meaning false."""
+    lowered = str(value).strip().lower()
+    if lowered in ("true", "1", "yes"):
+        return True
+    if lowered in ("false", "0", "no"):
+        return False
+    raise ValueError(f"expected true or false, got {value!r}")
+
+
 # Environment variables that override config.yaml: name -> (section, key, cast).
 ENV_OVERRIDES = {
     "STARLING_HOST": ("starling", "host", str),
@@ -66,7 +77,13 @@ ENV_OVERRIDES = {
     "MQTT_PASSWORD": ("mqtt", "password", str),
     "MQTT_BASE_TOPIC": ("mqtt", "base_topic", str),
     "MQTT_DISCOVERY_PREFIX": ("mqtt", "discovery_prefix", str),
+    "MQTT_TLS": ("mqtt", "tls", parse_bool),
+    "MQTT_CA_CERT": ("mqtt", "ca_cert", str),
+    "MQTT_CLIENT_CERT": ("mqtt", "client_cert", str),
+    "MQTT_CLIENT_KEY": ("mqtt", "client_key", str),
 }
+
+TLS_FILE_KEYS = ("ca_cert", "client_cert", "client_key")
 
 logging.basicConfig(
     level=os.environ.get("LOG_LEVEL", "INFO").upper(),
@@ -123,10 +140,36 @@ def validate_config(config):
     require_config(config, "starling", "host")
     require_config(config, "starling", "api_key")
     require_config(config, "mqtt", "broker")
+    validate_mqtt_tls(config["mqtt"])
     for section in ("devices", "properties", "snapshots"):
         if config.get(section) is None:
             config[section] = {}
     return config
+
+
+def validate_mqtt_tls(mqtt_conf):
+    """Reject TLS settings that contradict each other."""
+    if "tls" in mqtt_conf and not isinstance(mqtt_conf["tls"], bool):
+        raise ValueError("Config key 'mqtt.tls' must be true or false (unquoted)")
+    tls_files = [k for k in TLS_FILE_KEYS if mqtt_conf.get(k)]
+    if mqtt_conf.get("tls") is False and tls_files:
+        raise ValueError(f"Config key 'mqtt.tls' is false but {', '.join(tls_files)} is set")
+    if bool(mqtt_conf.get("client_cert")) != bool(mqtt_conf.get("client_key")):
+        raise ValueError(
+            "Config keys 'mqtt.client_cert' and 'mqtt.client_key' must be set together"
+        )
+
+
+def configure_tls(client, mqtt_conf):
+    """Turn on TLS when `tls` is true or any cert file is set. Returns True if enabled."""
+    if not (mqtt_conf.get("tls") or any(mqtt_conf.get(k) for k in TLS_FILE_KEYS)):
+        return False
+    client.tls_set(
+        ca_certs=mqtt_conf.get("ca_cert") or None,
+        certfile=mqtt_conf.get("client_cert") or None,
+        keyfile=mqtt_conf.get("client_key") or None,
+    )
+    return True
 
 
 def load_config():
@@ -142,7 +185,7 @@ def load_config():
         sys.exit(1)
     try:
         return validate_config(apply_env_overrides(config))
-    except (KeyError, TypeError) as e:
+    except (KeyError, TypeError, ValueError) as e:
         log_error(f"Invalid config: {e}")
         sys.exit(1)
 
@@ -1168,6 +1211,11 @@ def create_mqtt_client(mqtt_conf, bridge_status_topic):
     )
     if mqtt_conf.get("username"):
         client.username_pw_set(mqtt_conf["username"], mqtt_conf.get("password"))
+    try:
+        configure_tls(client, mqtt_conf)
+    except OSError as e:  # covers ssl.SSLError (bad cert/key) and missing files
+        log_error(f"Failed to set up MQTT TLS: {e}")
+        sys.exit(1)
     client.will_set(bridge_status_topic, "offline", qos=1, retain=True)
     client.reconnect_delay_set(min_delay=1, max_delay=60)
     # Everything is republished on (re)connect, so there's no need to buffer an
