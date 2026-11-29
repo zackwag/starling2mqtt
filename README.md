@@ -165,6 +165,12 @@ See [`config.yaml.example`](config.yaml.example) for an annotated example.
 | `client_id` | `starling2mqtt` | MQTT client id |
 | `base_topic` | `starling2mqtt` | Root of every state and command topic |
 | `discovery_prefix` | `homeassistant` | Home Assistant discovery prefix |
+| `tls` | `false` | Connect over TLS, verifying the broker against the system trust store. Implied by any of the three keys below; setting it to `false` alongside them is a config error |
+| `ca_cert` | *(none)* | Path to a CA certificate (PEM) to verify the broker against, for a private CA |
+| `client_cert` | *(none)* | Path to a client certificate (PEM) for brokers that require one. Needs `client_key` |
+| `client_key` | *(none)* | Path to the client certificate's private key (PEM, unencrypted) |
+
+Relative paths are resolved from the working directory (`/data` in the container). In Docker, mount the certificates too, e.g. `-v "$PWD/certs:/data/certs:ro"`, and use `certs/ca.crt`. The broker's certificate must match `broker`, and `port` should be the broker's TLS listener (usually `8883`). Certificates are read once at startup, so restart after renewing them.
 
 ### `devices`
 
@@ -207,7 +213,8 @@ Each of these overrides the matching key in `config.yaml`:
 
 `STARLING_HOST`, `STARLING_PORT`, `STARLING_API_KEY`, `STARLING_POLL_INTERVAL`,
 `MQTT_BROKER`, `MQTT_PORT`, `MQTT_USERNAME`, `MQTT_PASSWORD`, `MQTT_BASE_TOPIC`,
-`MQTT_DISCOVERY_PREFIX`. You can also set `LOG_LEVEL` and `STARLING2MQTT_CONFIG` (the
+`MQTT_DISCOVERY_PREFIX`, `MQTT_TLS` (`true` / `false`), `MQTT_CA_CERT`, `MQTT_CLIENT_CERT`,
+`MQTT_CLIENT_KEY`. You can also set `LOG_LEVEL` and `STARLING2MQTT_CONFIG` (the
 config file path).
 
 If every required key is set through environment variables, you don't need a

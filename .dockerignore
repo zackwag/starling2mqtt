@@ -17,3 +17,9 @@ env/
 .pytest_cache/
 .ruff_cache/
 .DS_Store
+
+# TLS material (CA / client certificates and private keys)
+certs/
+*.crt
+*.key
+*.pem
