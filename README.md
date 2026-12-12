@@ -85,6 +85,14 @@ hub's cache catches up.
 
 ---
 
+## Run as a Home Assistant App
+
+On Home Assistant OS or Supervised, you can run starling2mqtt as an app (formerly add-on) instead of a separate container. Add `https://github.com/zackwag/ha-addons` under Settings → Apps → App store → ⋮ → Repositories, then install **Starling2MQTT**. The app's options are grouped like `config.yaml`'s sections (see [Configuration Reference](#configuration-reference)), except for MQTT TLS.
+
+If you're moving from the container, stop it first: both connect with the MQTT client ID `starling2mqtt`.
+
+---
+
 ## Run in Docker
 
 1. Create `config.yaml` from [`config.yaml.example`](config.yaml.example). At minimum, set
