@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/zackwag/starling2mqtt/compare/v0.3.0...v0.3.1) (2026-12-23)
+
+
+### Miscellaneous Chores
+
+* **deps:** Update pyyaml requirement from &gt;=6.0.4 to &gt;=6.0.5 ([#21](https://github.com/zackwag/starling2mqtt/issues/21)) ([6891f0d](https://github.com/zackwag/starling2mqtt/commit/6891f0da1d398f5dcacdfad8aa222bcb12009872))
+
 ## [0.3.0](https://github.com/zackwag/starling2mqtt/compare/v0.2.2...v0.3.0) (2026-11-29)
 
 
